@@ -30,6 +30,8 @@
     kartice:  { name: 'Kartice', mode: 'dock', scale: 0.56, view: 3086, enter: 'up', cardAxis: 'h', cardView: 1728, boxed: true },
     // the apps stand on the rim of a big wheel that turns; the focused one at the top
     orbita:   { name: 'Orbita', mode: 'arc', enter: 'up', cardAxis: 'h', cardView: 1728 },
+    // a big clock that stands behind the mountains of the picture; what to continue on glass, the apps on a glass bar
+    dubina:   { name: 'Dubina', mode: 'dock', scale: 0.62, view: 2580, enter: 'up', cardAxis: 'h', cardView: 1760, allCards: true },
     // a dashboard: clock, five-day forecast, time in front of the screen today, what to continue, all the apps
     widgeti:  { name: 'Widgeti', cols: 4, noScroll: true, enter: 'left', cardAxis: 'v', boxed: true, allCards: true, widgets: true },
     // posters under a marquee; going into the posters closes the screen to a letterbox
@@ -38,7 +40,7 @@
     novine:   { name: 'Novine', mode: 'dock', scale: 1, view: 1776, enter: 'down', cardAxis: 'h', cardView: 1776, boxed: true, allCards: true }
   };
   LAYOUTS.bento.boxed = true;
-  var LAYOUT_ORDER = ['classic', 'sidebar', 'bento', 'carousel', 'ambient', 'traka', 'konzola', 'harmonika', 'police', 'retro', 'teletekst', 'minimal', 'kartice', 'orbita', 'widgeti', 'kino', 'novine'];
+  var LAYOUT_ORDER = ['classic', 'sidebar', 'bento', 'carousel', 'ambient', 'traka', 'konzola', 'harmonika', 'police', 'retro', 'teletekst', 'minimal', 'kartice', 'dubina', 'orbita', 'widgeti', 'kino', 'novine'];
   function L() { return LAYOUTS[S.layout] || LAYOUTS.classic; }
   function cols() { var m = L().mode; return m === 'list' ? 1 : (m ? Math.max(1, S.list.length) : (L().cols || 5)); }
   var ROW_H = 180 + 92;
@@ -1280,6 +1282,7 @@
     $('#grid').style.transform = 'none';
     if (S.list.length) renderGrid();
     S.cardsFor = null; shelfKey = ''; bgKey = '';
+    DEPTH.key = null; depthSync(); depthClockDraw();
     if (S.zone === 'shelf' || S.zone === 'tabs') S.zone = 'grid';
     updateShelf(true);
   }
@@ -1459,6 +1462,7 @@
       if (!S.wall.on && !SAVER.on) return;
       var back = WALL.front === 'A' ? 'B' : 'A';
       $('#wall' + back).style.backgroundImage = 'url("' + item.url + '")';
+      $('#wall' + back).__front = item.front || '';
       $('#wall' + back).classList.add('on');
       var old = $('#wall' + WALL.front);
       old.classList.remove('on');
@@ -1869,10 +1873,11 @@
     }
     if (!m) return null;
     var pos = useWall ? 0.5 : (parseFloat(getComputedStyle(el).backgroundPositionY) || 0) / 100;
-    return { url: m[1], align: pos };
+    return { url: m[1], align: pos, front: useWall ? el.__front : '', soft: !useWall && /\b(soft|blurred)\b/.test(el.className) };
   }
   var glassTimer = 0;
   function glassSync() {
+    depthSync();
     if (!GLASS.on) return;
     clearTimeout(glassTimer);
     glassTimer = setTimeout(function () {
@@ -1928,6 +1933,79 @@
     if (S.wxfx === 'off') toast('Efekti su isključeni: uključi ih iznad pa isprobaj.');
     else toast('Efekt: ' + WXFX_NAMES[WXFX.preview] + ' (30 s; OK za sljedeći)');
     wxfxApply(); renderSettings();
+  }
+
+  /* ================= Dubina: the clock stands behind what is in front in the picture (depth.js) ================= */
+  var DEPTH = { key: null, seq: 0, top: 176, tint: '', text: '', timer: 0, memo: {}, memoN: [] };
+  var DC_PAD = 40;   // room above the digits in the clock's canvas
+  function depthClockDraw(force) {
+    if (S.layout !== 'dubina') return;
+    var t = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' }).replace(/^0/, '');
+    var c = $('#depth-clock'), g = c.getContext('2d'), key = t + '/' + DEPTH.tint;
+    if (key === DEPTH.text && !force) return;
+    DEPTH.text = key;
+    g.clearRect(0, 0, c.width, c.height);
+    g.font = '600 400px ' + getComputedStyle(stage).fontFamily;
+    try { g.letterSpacing = '-8px'; } catch (e) {}
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    var asc = g.measureText('0').actualBoundingBoxAscent || 290;
+    DEPTH.asc = asc; DEPTH.w = g.measureText(t).width;
+    var grd = g.createLinearGradient(0, DC_PAD, 0, DC_PAD + asc);
+    grd.addColorStop(0, 'rgba(255,255,255,.96)');
+    grd.addColorStop(1, DEPTH.tint || 'rgb(236,226,245)');
+    g.fillStyle = grd;
+    g.shadowColor = 'rgba(0,0,0,.22)'; g.shadowBlur = 40;
+    g.fillText(t, 960, DC_PAD + asc);
+  }
+  function depthPlace(top, on) {
+    DEPTH.top = top;
+    $('#depth-clock').style.transform = 'translateY(' + (top - DC_PAD) + 'px)';
+    $('#depth-fg').classList.toggle('on', !!on);
+  }
+  // a new picture behind: find what stands in front of the sky, move the clock so that it hides about a third of it
+  function depthSync() {
+    if (S.layout !== 'dubina') { DEPTH.key = null; return; }
+    clearTimeout(DEPTH.timer);
+    DEPTH.timer = setTimeout(function () {
+      var src = glassSource(), key = src ? src.url + (src.soft ? '#soft' : '') : '';
+      if (key === DEPTH.key) return;
+      DEPTH.key = key;
+      var seq = ++DEPTH.seq;
+      $('#depth-fg').classList.remove('on');
+      if (!src || src.canvas || src.soft || !window.DOM_DEPTH) { DEPTH.tint = ''; depthClockDraw(); depthPlace(176, false); return; }
+      glassImage(src.url, function (img) {
+        if (seq !== DEPTH.seq) return;
+        if (!img) { depthPlace(176, false); return; }
+        var go = function (front) {
+          if (seq !== DEPTH.seq) return;
+          try {
+            // the line of each picture is worked out once (moving between apps changes the picture)
+            var D = window.DOM_DEPTH, sky = DEPTH.memo[key];
+            if (!sky) {
+              sky = front ? D.fromAlpha(front, src.align) : D.skyline(img, src.align);
+              DEPTH.memo[key] = sky; DEPTH.memoN.push(key);
+              if (DEPTH.memoN.length > 40) delete DEPTH.memo[DEPTH.memoN.shift()];
+            }
+            depthClockDraw();
+            var w = Math.min(1700, (DEPTH.w || 900) * 0.92), pl = D.place(sky, 960 - w / 2, w, DEPTH.asc || 290, 1920, 1080, 150, 400, 0.3);
+            var ok = (front || (sky.q > 0.3 && pl.jag < 9)) && pl.cover > 0.04 && pl.cover < 0.55;   // a drawn landscape's line is exact
+            DEPTH.tint = ok ? D.tint(img, src.align, sky) : '';
+            depthClockDraw();
+            if (!ok) { depthPlace(176, false); return; }
+            var fg = $('#depth-fg'), g = fg.getContext('2d');
+            g.clearRect(0, 0, fg.width, fg.height);
+            if (front) D.cover(g, front, fg.width, fg.height, src.align);
+            else g.drawImage(D.cut(img, src.align, sky, fg.width, fg.height), 0, 0);
+            depthPlace(pl.top, true);
+          } catch (e) { depthPlace(176, false); }   // a picture the TV will not let us read: the clock stays in front
+        };
+        if (!src.front) return go(null);
+        var fi = new Image();
+        fi.onload = function () { go(fi); };
+        fi.onerror = function () { go(null); };
+        fi.src = src.front;
+      });
+    }, 200);
   }
 
   /* ================= OLED care: tiny shifts of the whole picture, dimming when nobody is using it ================= */
@@ -3033,6 +3111,7 @@
     if (crtAt && Date.now() - crtAt > 6000) crtRestore();
     var d = new Date();
     $('#clock').textContent = d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    depthClockDraw();
     var ds = d.toLocaleDateString('hr-HR', { weekday: 'long', day: 'numeric', month: 'long' }).toLowerCase();
     $('#date').textContent = ds.charAt(0).toUpperCase() + ds.slice(1);
     var h = d.getHours();

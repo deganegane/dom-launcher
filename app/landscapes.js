@@ -339,7 +339,7 @@
       var l2 = land(ridge(r, 0.62, 256), WL + 4, 150 + i * 60, (function (left) { return function (x) { var t = left ? 1 - x / 0.62 : (x - 0.38) / 0.62; return Math.max(0, Math.min(1, t)) * (0.5 + 0.5 * Math.max(0, t)); }; })(i === 0), WL + 4);
       farG += '<path d="' + l2.d + '" fill="' + mix(p.far[3], p.near, 0.55 + i * 0.3) + '"/>';
     }
-    b += '<g id="far">' + farG + '</g>';
+    b += '<!--fg-->' + '<g id="far">' + farG + '</g>';
     // water: its own gradient, the mirrored land on top, then ripples
     b += '<rect y="' + f(WL) + '" width="' + W + '" height="' + f(H - WL) + '" fill="url(#wat)"/>';
     defs += '<clipPath id="wc"><rect y="' + f(WL) + '" width="' + W + '" height="' + f(H - WL) + '"/></clipPath>';
@@ -385,7 +385,7 @@
     var cf = pick(r, EL.cloud);
     for (i = 0; i < 6; i++) b += cloudAt(r, cf, r() * W, 110 + i * 62 + r() * 40, p.cloud, f((cf.code === 'O1' ? 0.3 : 0.5) + r() * 0.3));
     var sx = 760 + r() * 400, sy = 600 + r() * 50, lit = sx < W / 2;
-    b += '<circle cx="' + f(sx) + '" cy="' + f(sy - (p.sunR ? 120 : 0)) + '" r="' + f((150 + r() * 50) * (p.sunR || 1)) + '" fill="' + p.sun + '"/>';
+    b += '<circle cx="' + f(sx) + '" cy="' + f(sy - (p.sunR ? 120 : 0)) + '" r="' + f((150 + r() * 50) * (p.sunR || 1)) + '" fill="' + p.sun + '"/>' + '<!--fg-->';
     // back range, then the big front peaks to the sides of the sun
     for (i = 0; i < 5; i++) { var bx = 120 + i * 430 + (r() - 0.5) * 200; if (Math.abs(bx - sx) > 220) b += peak(r, bx, 330 + r() * 130, 210 + r() * 120, 760, p.backD, p.backL, bx < sx); }
     b += peak(r, sx - 520 - r() * 240, 250 + r() * 90, 360 + r() * 120, 800, p.peakD, p.peakL, true);
@@ -430,7 +430,7 @@
     var cf = pick(r, EL.cloud);
     for (i = 0; i < 7; i++) b += cloudAt(r, cf, r() * W, 90 + i * 70 + r() * 40, p.band[Math.min(2, Math.floor(i / 2.4))], f((cf.code === 'O1' ? 0.35 : 0.5) + r() * 0.3));
     var left = r() < 0.5, sx = left ? 1050 + r() * 350 : 520 + r() * 350;
-    b += '<circle cx="' + f(sx) + '" cy="' + f(HZ + 10) + '" r="' + f(95 + r() * 40) + '" fill="' + p.sun + '"/>';
+    b += '<circle cx="' + f(sx) + '" cy="' + f(HZ + 10) + '" r="' + f(95 + r() * 40) + '" fill="' + p.sun + '"/>' + '<!--fg-->';
     // far headlands on the side away from the cliff
     for (i = 0; i < 3; i++) {
       var l = land(ridge(r, 0.5, 64), HZ + 6 + i * 26, 250 - i * 55, (function (i) { return function (x) { var t = left ? (x - (0.35 + i * 0.12)) / 0.65 : ((0.65 - i * 0.12) - x) / 0.65; return Math.max(0, t); }; })(i), HZ + 8 + i * 26);
@@ -514,14 +514,17 @@
     MOOD = opts.mood || '';
     var r = rng(seed), k = kind == null ? Math.floor(r() * KINDS.length) : kind, s = KINDS[k](r);
     MOOD = '';
-    var defs = s.d, body = s.b, name = s.name;
+    var defs = s.d, body = s.b, name = s.name, cut = body.indexOf('<!--fg-->');
+    // what stands in front of the sky (mountains, shores, trees), alone: the clock of the Dubina layout goes behind it
+    var front = cut > 0 ? body.slice(cut) : '';
     if (WEATHER[opts.weather]) {
       var extra = [], over = weather(rng(seed ^ 0x5bd1e995), opts.weather, extra);
       defs += extra.join('');
       body = '<g filter="url(#wxg)">' + body + '</g>' + over;
+      if (front) front = '<g filter="url(#wxg)">' + front + '</g>';
       name += ' · ' + WEATHER[opts.weather];
     }
-    return { url: svg(defs, body), title: name, credit: '', seed: seed, gen: 'vector', accent: s.accent };
+    return { url: svg(defs, body), front: front ? svg(defs, front) : '', title: name, credit: '', seed: seed, gen: 'vector', accent: s.accent };
   };
   window.DOM_LANDSCAPE.moods = ['night', 'dawn', 'day', 'sunset', 'dusk'];
   window.DOM_LANDSCAPE.weathers = Object.keys(WEATHER);

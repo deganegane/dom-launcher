@@ -1049,3 +1049,63 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
 /* the layout's own shading (legibility of the text) is copied above the picture */
 #wxfx .wf-shade { position: absolute; inset: 0; display: none; }
 #stage.wx-glass #wxfx .wf-shade { display: block; }
+
+/* ================= Dubina: a big clock behind the mountains of the picture, glass cards, a glass bar of apps ================= */
+#depth { display: none; position: absolute; inset: 0; pointer-events: none; }
+#stage.layout-dubina #depth { display: block; }
+#stage.saver #depth { display: none !important; }
+#depth-clock { position: absolute; left: 0; top: 0; width: 1920px; height: 480px; transform: translateY(136px); transition: transform 900ms cubic-bezier(.3,.7,.2,1); }
+#depth-fg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 450ms ease; }
+#depth-fg.on { opacity: 1; }
+/* rain on the glass covers the picture: the clock then stands in front of it */
+#stage.layout-dubina.wx-glass #depth { z-index: 1; }
+#stage.layout-dubina.wx-glass #depth-fg { display: none; }
+#stage.layout-dubina .bg-layer.on, #stage.layout-dubina .wall-layer.on { animation: none; }
+#stage.layout-dubina #bg-shade { background: linear-gradient(180deg, rgba(0,0,0,.38) 0%, rgba(0,0,0,0) 17%, rgba(0,0,0,0) 52%, rgba(0,0,0,.28) 64%, rgba(0,0,0,.62) 100%); }
+#stage.layout-dubina #topbar { left: 0; right: 0; top: 92px; text-align: center; display: flex; justify-content: center; align-items: center; gap: 0; }
+#stage.layout-dubina:not(.saver) #clock { display: none; }
+#stage.layout-dubina #date { font-size: 36px; font-weight: 600; opacity: 1; margin: 0; text-shadow: 0 2px 16px rgba(0,0,0,.35); }
+#stage.layout-dubina #weather.on { position: static; margin: 0; font-size: 36px; gap: 12px; text-shadow: 0 2px 16px rgba(0,0,0,.35); }
+#stage.layout-dubina #weather .wx-c, #stage.layout-dubina #weather .wx-d { opacity: .82; }
+#stage.layout-dubina #weather .wx-c::before, #stage.layout-dubina #weather .wx-d::before { content: "·"; margin: 0 14px; opacity: .7; }
+#stage.layout-dubina #weather svg { width: 34px; height: 34px; margin-left: 2px; }
+#stage.layout-dubina #weather .wx-t { font-size: 36px; font-weight: 500; }
+#stage.layout-dubina #weather .wx-d { display: inline; }
+#stage.layout-dubina #greet { display: none; }
+#stage.layout-dubina #shelf { left: 80px; top: 0; width: 1760px; height: 1080px; }
+#stage.layout-dubina #shelf-info { display: none; }
+#stage.layout-dubina #cards, #stage.layout-dubina #shelf.has-cards #cards { top: 692px; gap: 24px; }
+#stage.layout-dubina #cards::before { content: "Nastavi gledati"; position: absolute; left: 0; top: -52px; font-size: 30px; font-weight: 600; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,.4); }
+#stage.layout-dubina .card {
+  width: 520px; height: 146px; border-radius: 30px; overflow: hidden; opacity: 1;
+  background-color: rgba(38,34,46,.5); background-size: 0 0; border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); box-shadow: 0 16px 40px rgba(0,0,0,.28);
+}
+#stage.lite.layout-dubina .card { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(30,28,36,.82); }
+/* the thumbnail: the card's own picture, in a rounded box on the left */
+#stage.layout-dubina .card::before { left: 16px; top: 26px; width: 168px; height: 94px; border-radius: 14px; background: inherit; background-size: cover; background-position: center; border: 0; }
+#stage.layout-dubina .card .card-app { display: block; position: absolute; left: 206px; top: 22px; height: 30px; width: auto; max-width: 140px; object-fit: contain; border-radius: 7px; }
+#stage.layout-dubina .card .card-title { left: 206px; right: 22px; top: 58px; bottom: auto; font-size: 28px; font-weight: 600; text-shadow: none; }
+#stage.layout-dubina .card .card-bar { left: 206px; right: 26px; bottom: 26px; height: 5px; border-radius: 3px; }
+#stage.layout-dubina .card .card-bar > div { border-radius: 3px; }
+#stage.layout-dubina.zone-shelf .card { opacity: .8; }
+#stage.layout-dubina.zone-shelf .card.focus { opacity: 1; transform: scale(1.05); background-color: rgba(255,255,255,.2); box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 24px 50px rgba(0,0,0,.45); }
+#stage.layout-dubina #dockbar {
+  display: block; position: absolute; left: 118px; right: 118px; top: 878px; height: 156px; border-radius: 46px;
+  background: rgba(30,28,36,.42); border: 1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4);
+}
+#stage.lite.layout-dubina #dockbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(24,22,30,.8); }
+#stage.layout-dubina #grid-wrap { left: 146px; top: 900px; width: 2640px; clip-path: inset(-70px 0 -70px -70px); }
+#stage.layout-dubina #grid { grid-auto-columns: 180px; column-gap: 40px; }
+#stage.layout-dubina .tile { width: 180px; }
+#stage.layout-dubina .tile-art { inset: auto; left: -60px; top: 0; width: 300px; height: 180px; clip-path: inset(0 60px round 34px); box-shadow: none; }
+#stage.layout-dubina .tile .tile-art { --s: 1; }
+#stage.layout-dubina .tile.focus .tile-art { --s: 1.1; }
+#stage.layout-dubina .tile.focus::after { content: ""; position: absolute; left: -9px; top: -9px; width: 198px; height: 198px; border-radius: 42px; box-shadow: 0 0 0 5px #fff; pointer-events: none; transform: scale(1.1); }
+#stage.layout-dubina .tile-icon, #stage.layout-dubina .tile-brand, #stage.layout-dubina .tile-conicon,
+#stage.layout-dubina .tile-pad, #stage.layout-dubina .tile-art > svg { transform: scale(.72); }
+#stage.layout-dubina .tile-label { display: none; }
+#stage.layout-dubina .tile-gloss { display: none; }
+#stage.layout-dubina.zone-shelf #grid-wrap { opacity: .7; }
+#stage.layout-dubina .tile-sheen { display: none; }

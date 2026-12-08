@@ -48,6 +48,11 @@ Postavke → "Izgled početnog zaslona" mijenja između:
 - **Teletekst**: stranica 100 kao na teletekstu, bez slika, s brojevima 101, 102… i crvenom i zelenom trakom.
 - **Minimal**: puno prostora, jedan red ikona; strelica gore zamijeni ikone karticama "Nastavi gledati".
 - **Kartice**: velika zaobljena istaknuta kartica, ispod nje "Nastavi gledati" i mali red aplikacija.
+- **Dubina**: veliki sat koji stoji iza planina, drveća i zgrada na slici (kao zaključani zaslon na iPhoneu), iznad njega
+  datum i vrijeme, ispod "Nastavi gledati" na staklenim karticama i aplikacije na staklenoj traci. Kod nacrtanih krajolika
+  sat ide točno iza tla; kod fotografija (Bing, Earth View, slike aplikacija) Dom sam traži gdje završava nebo i pomakne sat
+  tako da ga prednji plan prekrije otprilike trećinom. Ako na slici nema jasnog neba, sat je ispred slike. Dok kiša pada po
+  staklu sat je ispred stakla.
 - **Orbita**: aplikacije na luku kotača koji se okreće; fokusirana gore u sredini.
 - **Widgeti**: nadzorna ploča: sat, prognoza za 5 dana, današnje vrijeme pred ekranom, "Nastavi gledati" i sve aplikacije (strelica lijevo prelazi na kartice).
 - **Kino**: plakati ispod natpisa "KINO DOM" sa žaruljicama; ulaskom u plakate spuste se crne trake kao na platnu.
