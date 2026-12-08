@@ -1966,7 +1966,7 @@
     g.shadowColor = 'rgba(0,0,0,.14)'; g.shadowBlur = 36;
     g.fillText(t, 960, DC_PAD + asc);
   }
-  // the clock's own tall, narrow font (Oswald, fonts/): drawn again once it has loaded
+  // the clock's own tall, narrow font (Antonio, fonts/): drawn again once it has loaded
   try { document.fonts.load('600 400px DomClock').then(function () { DEPTH.text = ''; DEPTH.key = null; depthSync(); depthClockDraw(true); }); } catch (e) {}
   function depthPlace(top, on) {
     DEPTH.top = top;
@@ -1998,7 +1998,7 @@
               if (DEPTH.memoN.length > 40) delete DEPTH.memo[DEPTH.memoN.shift()];
             }
             depthClockDraw();
-            var w = Math.min(1700, (DEPTH.w || 900) * 0.92), pl = D.place(sky, 960 - w / 2, w, DEPTH.asc || 290, 1920, 1080, 150, 400, 0.3);
+            var w = Math.min(1700, (DEPTH.w || 900) * 0.92), asc = DEPTH.asc || 290, pl = D.place(sky, 960 - w / 2, w, asc, 1920, 1080, 150, Math.max(150, 600 - asc), 0.3);   // never down into the cards
             var ok = (front || (sky.q > 0.3 && pl.jag < 9)) && pl.cover > 0.04 && pl.cover < 0.55;   // a drawn landscape's line is exact
             DEPTH.tint = ok ? D.tint(img, src.align, sky) : '';
             depthClockDraw();
