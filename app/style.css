@@ -1050,6 +1050,9 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
 #wxfx .wf-shade { position: absolute; inset: 0; display: none; }
 #stage.wx-glass #wxfx .wf-shade { display: block; }
 
+/* the Dubina clock's font: Oswald (SIL Open Font License, fonts/OFL-Oswald.txt) */
+@font-face { font-family: DomClock; src: url(fonts/oswald-600.woff2) format('woff2'); font-weight: 600; font-display: block; }
+
 /* ================= Dubina: a big clock behind the mountains of the picture, glass cards, a glass bar of apps ================= */
 #depth { display: none; position: absolute; inset: 0; pointer-events: none; }
 #stage.layout-dubina #depth { display: block; }

@@ -52,7 +52,7 @@ Postavke → "Izgled početnog zaslona" mijenja između:
   datum i vrijeme, ispod "Nastavi gledati" na staklenim karticama i aplikacije na staklenoj traci. Kod nacrtanih krajolika
   sat ide točno iza tla; kod fotografija (Bing, Earth View, slike aplikacija) Dom sam traži gdje završava nebo i pomakne sat
   tako da ga prednji plan prekrije otprilike trećinom. Ako na slici nema jasnog neba, sat je ispred slike. Dok kiša pada po
-  staklu sat je ispred stakla.
+  staklu sat je ispred stakla. Sat je pisan fontom Oswald (SIL Open Font License, `app/fonts/`).
 - **Orbita**: aplikacije na luku kotača koji se okreće; fokusirana gore u sredini.
 - **Widgeti**: nadzorna ploča: sat, prognoza za 5 dana, današnje vrijeme pred ekranom, "Nastavi gledati" i sve aplikacije (strelica lijevo prelazi na kartice).
 - **Kino**: plakati ispod natpisa "KINO DOM" sa žaruljicama; ulaskom u plakate spuste se crne trake kao na platnu.

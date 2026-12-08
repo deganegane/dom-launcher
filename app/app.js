@@ -1945,8 +1945,8 @@
     if (key === DEPTH.text && !force) return;
     DEPTH.text = key;
     g.clearRect(0, 0, c.width, c.height);
-    g.font = '600 400px ' + getComputedStyle(stage).fontFamily;
-    try { g.letterSpacing = '-8px'; } catch (e) {}
+    g.font = '600 400px DomClock, ' + getComputedStyle(stage).fontFamily;
+    try { g.letterSpacing = '0px'; } catch (e) {}
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     var asc = g.measureText('0').actualBoundingBoxAscent || 290;
     DEPTH.asc = asc; DEPTH.w = g.measureText(t).width;
@@ -1960,6 +1960,8 @@
     g.shadowColor = 'rgba(0,0,0,.14)'; g.shadowBlur = 36;
     g.fillText(t, 960, DC_PAD + asc);
   }
+  // the clock's own tall, narrow font (Oswald, fonts/): drawn again once it has loaded
+  try { document.fonts.load('600 400px DomClock').then(function () { DEPTH.text = ''; DEPTH.key = null; depthSync(); depthClockDraw(true); }); } catch (e) {}
   function depthPlace(top, on) {
     DEPTH.top = top;
     $('#depth-clock').style.transform = 'translateY(' + (top - DC_PAD) + 'px)';
