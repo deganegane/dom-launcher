@@ -31,7 +31,7 @@
     // the apps stand on the rim of a big wheel that turns; the focused one at the top
     orbita:   { name: 'Orbita', mode: 'arc', enter: 'up', cardAxis: 'h', cardView: 1728 },
     // a big clock that stands behind the mountains of the picture; what to continue on glass, the apps on a glass bar
-    dubina:   { name: 'Dubina', mode: 'dock', scale: 0.62, view: 2580, enter: 'up', cardAxis: 'h', cardView: 1760, allCards: true },
+    dubina:   { name: 'Dubina', mode: 'dock', scale: 0.62, view: 2580, enter: 'up', cardAxis: 'h', cardView: 1760, allCards: true, ownRow: true },
     // a dashboard: clock, five-day forecast, time in front of the screen today, what to continue, all the apps
     widgeti:  { name: 'Widgeti', cols: 4, noScroll: true, enter: 'left', cardAxis: 'v', boxed: true, allCards: true, widgets: true },
     // posters under a marquee; going into the posters closes the screen to a letterbox
@@ -501,6 +501,8 @@
   }
   function shelfItems(a) {
     if (!a || a.key === SETTINGS_KEY || S.kids.on) return [];
+    // Dubina: the focused app's own row (Netflix' picks and so on), everything to continue when it has none
+    if (L().ownRow && !isStremio(a) && (S.appRows[a.id] || []).length) return S.appRows[a.id].slice(0, 14);
     if (L().allCards) return allContinue();
     var items = isStremio(a) ? S.cw : (S.appRows[a.id] || []);
     if (!items.length && L().fallback) items = S.cw;   // keep the row filled with what you're watching
@@ -798,6 +800,10 @@
     var cur = S.list[S.idx];
     var items = shelfItems(cur);
     S.cardsFor = cur ? cur.key : null;
+    // the heading over the row says what it is (Dubina)
+    var kinds = {}; items.forEach(function (it) { kinds[it.kicker || 'Nastavi gledati'] = 1; });
+    var ks = Object.keys(kinds);
+    c.setAttribute('data-h', ks.length === 1 ? ks[0] : (ks.length ? 'Nastavi gledati · Preporučeno' : ''));
     items.forEach(function (item, i) {
       var el = document.createElement('div');
       el.className = 'card';

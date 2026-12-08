@@ -1078,7 +1078,7 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
 #stage.layout-dubina #shelf { left: 80px; top: 0; width: 1760px; height: 1080px; }
 #stage.layout-dubina #shelf-info { display: none; }
 #stage.layout-dubina #cards, #stage.layout-dubina #shelf.has-cards #cards { top: 692px; gap: 24px; }
-#stage.layout-dubina #cards::before { content: "Nastavi gledati"; position: absolute; left: 0; top: -52px; font-size: 30px; font-weight: 600; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,.4); }
+#stage.layout-dubina #cards::before { content: attr(data-h); position: absolute; left: 0; top: -52px; font-size: 30px; font-weight: 600; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,.4); }
 #stage.layout-dubina .card {
   width: 520px; height: 146px; border-radius: 30px; overflow: hidden; opacity: 1;
   background-color: rgba(38,34,46,.5); background-size: 0 0; border: 1px solid rgba(255,255,255,.14);
