@@ -1951,10 +1951,13 @@
     var asc = g.measureText('0').actualBoundingBoxAscent || 290;
     DEPTH.asc = asc; DEPTH.w = g.measureText(t).width;
     var grd = g.createLinearGradient(0, DC_PAD, 0, DC_PAD + asc);
-    grd.addColorStop(0, 'rgba(255,255,255,.96)');
-    grd.addColorStop(1, DEPTH.tint || 'rgb(236,226,245)');
+    // white at the top, taking on the colour of the sky lower down and letting the picture show through
+    var tn = DEPTH.tint || '236,226,245';
+    grd.addColorStop(0, 'rgba(255,255,255,.97)');
+    grd.addColorStop(0.45, 'rgba(' + tn + ',.9)');
+    grd.addColorStop(1, 'rgba(' + tn + ',.5)');
     g.fillStyle = grd;
-    g.shadowColor = 'rgba(0,0,0,.22)'; g.shadowBlur = 40;
+    g.shadowColor = 'rgba(0,0,0,.14)'; g.shadowBlur = 36;
     g.fillText(t, 960, DC_PAD + asc);
   }
   function depthPlace(top, on) {

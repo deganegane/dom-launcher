@@ -175,7 +175,7 @@
     var mx = Math.max(r, gg, b, 1), f = 255 / mx;
     r = r * f; gg = gg * f; b = b * f;
     var m = function (v) { return Math.round(v * 0.45 + 255 * 0.55); };
-    return 'rgb(' + m(r) + ',' + m(gg) + ',' + m(b) + ')';
+    return m(r) + ',' + m(gg) + ',' + m(b);   // r,g,b: the clock adds its own transparency
   }
 
   window.DOM_DEPTH = { skyline: skyline, cut: cut, place: place, fromAlpha: fromAlpha, tint: tint, cover: cover };
