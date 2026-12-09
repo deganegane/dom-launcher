@@ -24,7 +24,7 @@
   var S = { on: false, anim: false, kind: 'rain', grade: [1, 1, 1], haze: 0.12, mix: 1, mixT: 0, hasImg: false,
             heads: [], spawnAt: 0, raf: 0, last: 0, frame: 0, flash: 0,
             glass: true, sky: '', fog: 0, strength: 1, lightning: false, t0: 0, time: 0,
-            strike: null, nextStrike: 0, bolt: [0.6, 0.18, 0, 0], boltOn: 0, strikeAt: [0.6, 0.2] };
+            strike: null, nextStrike: 0, holdUntil: 0, bolt: [0.6, 0.18, 0, 0], boltOn: 0, strikeAt: [0.6, 0.2] };
 
   /* ---------------- GL plumbing ---------------- */
   var VS = 'attribute vec2 p; uniform vec4 uRect; uniform vec2 uRes; varying vec2 vUv;' +
@@ -410,8 +410,10 @@
   function frame(now) {
     S.raf = 0;
     if (!S.on || !S.hasImg) return;
-    if (document.hidden) { S.raf = requestAnimationFrame(frame); return; }
-    if (now - S.last < 30) { S.raf = requestAnimationFrame(frame); return; }   // about 30 frames a second
+    if (document.hidden) return;   // started again when Dom is back (kick)
+    // about 30 frames a second for rain on the glass, 15 for clouds and fog (they drift slowly);
+    // none while the remote is being used (hold), so the TV's graphics go to the menu
+    if (now - S.last < (S.glass ? 30 : 62) || (now < S.holdUntil && S.mix >= 1)) { S.raf = requestAnimationFrame(frame); return; }
     S.last = now; S.frame++;
     if (S.mix < 1) S.mix = Math.min(1, (now - S.mixT) / 600);
     if (S.anim) {
@@ -436,6 +438,7 @@
     for (var i = 0; i < n; i++) drawDrop(R() * W, R() * H, 0.8 + Math.pow(R(), 2.5) * 3.2);
   }
   function kick() { if (!S.raf && S.on) S.raf = requestAnimationFrame(frame); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
   // a still picture: let a few drops run their whole way first, then draw once
   function settle() {
     if (S.anim || S.kind === 'drizzle' || !S.glass) return;
@@ -504,6 +507,7 @@
       if (S.on) { composeWater(); final(); kick(); }
       return true;
     },
+    hold: function (ms) { S.holdUntil = performance.now() + ms; },
     flash: function () { if (S.lightning) { planStrike(performance.now()); kick(); } },
     stop: function () { S.on = false; if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; },
     active: function () { return S.on && S.hasImg; },

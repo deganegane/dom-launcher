@@ -167,16 +167,25 @@
     if (p.charAt(0) === '/') return 'file://' + p;
     return p;
   }
+  var INSTALLED = { map: null, sig: '', at: 0 };
   function loadApps() {
     if (DEMO) return Promise.resolve(demoApps());
     // LG also puts "recommended" apps on the home screen: an icon that only opens the store to download
     // the app. Only launch points of apps that are really installed are shown (when the list can be had).
-    var installed = luna(AM + '/listApps', {}).then(function (r) {
-      var m = {};
-      (r.apps || []).forEach(function (a) { if (a && a.id && a.type !== 'stub' && a.installed !== false) m[a.id] = 1; });
-      return Object.keys(m).length > 5 ? m : null;
-    }, function () { return null; });
-    return Promise.all([luna(AM + '/listLaunchPoints', {}), installed]).then(function (res) {
+    // listApps is a big answer (every app with all its details): asked again only when the launch points change
+    var lpsP = luna(AM + '/listLaunchPoints', {});
+    var installed = lpsP.then(function (r) {
+      var sig = (r.launchPoints || []).map(function (lp) { return lp.id; }).sort().join(',');
+      if (INSTALLED.map && INSTALLED.sig === sig && Date.now() - INSTALLED.at < 6 * 3600000) return INSTALLED.map;
+      return luna(AM + '/listApps', {}).then(function (r2) {
+        var m = {};
+        (r2.apps || []).forEach(function (a) { if (a && a.id && a.type !== 'stub' && a.installed !== false) m[a.id] = 1; });
+        m = Object.keys(m).length > 5 ? m : null;
+        INSTALLED = { map: m, sig: sig, at: Date.now() };
+        return m;
+      });
+    }).catch(function () { return null; });
+    return Promise.all([lpsP, installed]).then(function (res) {
       var r = res[0], have = res[1], stubs = [];
       var out = (r.launchPoints || []).filter(function (lp) {
         if (lp.id === APP_ID || lp.id === 'com.webos.app.home') return false;
@@ -1155,6 +1164,8 @@
   function onKeyDown(e) {
     var k = e.keyCode;
     lastInput = Date.now(); undim();
+    // the weather holds still while the remote is used: the TV's graphics go to the focus, the tiles, the background
+    if (GLASS.on && window.DOM_RAIN && window.DOM_RAIN.hold) window.DOM_RAIN.hold(650);
     if (SAVER.on) { saverOff(); if (e.preventDefault) e.preventDefault(); return; }
     if (crtAt) { crtRestore(); if (e.preventDefault) e.preventDefault(); return; }
     if (S.zone === 'pin') { pinKey(e); return; }
@@ -1591,7 +1602,7 @@
 
   /* ================= weather over every background: rain, storm, snow, fog, clouds, sun ================= */
   // Textures are drawn once on a canvas; the animation only moves finished layers (cheap for the TV).
-  var WXFX = { kind: '', preview: '', until: 0, tex: {} };
+  var WXFX = { kind: '', preview: '', until: 0, tex: {}, css: '', seq: 0, cssT: 0 };
   var WXFX_NAMES = { rain: 'kiša', drizzle: 'rosulja', storm: 'oluja', snow: 'snijeg', fog: 'magla', cloud: 'oblačno', part: 'djelomično oblačno', sun: 'sunčano' };
   var WXFX_MODES = { off: 'Isključeni', 'static': 'Statični', anim: 'Animirani' };
   function wxfxKind() {
@@ -1610,16 +1621,60 @@
     if ((c === 0 || c === 1) && d.day) return 'sun';
     return '';
   }
-  function tex(key, w, h, draw) {
-    if (WXFX.tex[key] !== undefined) return WXFX.tex[key];
-    var u = '';
+  // A texture is drawn on a canvas once, encoded off the main thread (toBlob: toDataURL held up the start of Dom
+  // by seconds on the TV) and kept in IndexedDB, so a fresh start of Dom only reads it back.
+  // Nothing is drawn in the first moments after Dom appears or while the remote is being used.
+  var TEXV = 1, TEXDB = null, TEXQ = [], TEXBUSY = false, TEXT = 0, TEXAT = Date.now() + 1500;
+  function tex(key, w, h, draw) { return { key: key + '@' + TEXV, w: w, h: h, draw: draw }; }
+  function texDb(cb) {
+    if (TEXDB !== null) return cb(TEXDB || null);
+    var done = false, fin = function (db) { if (done) return; done = true; TEXDB = db || false; cb(TEXDB || null); };
     try {
-      var c = document.createElement('canvas'); c.width = w; c.height = h;
-      draw(c.getContext('2d'), w, h, c);
-      u = c.toDataURL('image/png');
-    } catch (e) {}
-    WXFX.tex[key] = u;
-    return u;
+      var rq = window.indexedDB.open('dom-tex', 1);
+      rq.onupgradeneeded = function () { try { rq.result.createObjectStore('t'); } catch (e) {} };
+      rq.onsuccess = function () { fin(rq.result); };
+      rq.onerror = function () { fin(null); };
+      setTimeout(function () { fin(null); }, 2500);
+    } catch (e) { fin(null); }
+  }
+  function texUrl(t, cb) {
+    if (!t) return cb('');
+    if (WXFX.tex[t.key] !== undefined) return cb(WXFX.tex[t.key]);
+    TEXQ.push([t, cb]);
+    texPump();
+  }
+  function texPump() {
+    if (TEXBUSY || !TEXQ.length) return;
+    var wait = Math.max(TEXAT - Date.now(), lastInput + 900 - Date.now());
+    if (wait > 0 || document.hidden) { clearTimeout(TEXT); TEXT = setTimeout(texPump, Math.max(wait, 400)); return; }
+    TEXBUSY = true;
+    var t = TEXQ[0][0];
+    var finish = function (u) {
+      WXFX.tex[t.key] = u;
+      TEXQ = TEXQ.filter(function (j) { if (j[0].key === t.key) { j[1](u); return false; } return true; });
+      TEXBUSY = false;
+      clearTimeout(TEXT); TEXT = setTimeout(texPump, 80);   // one at a time, with room for the UI in between
+    };
+    texDb(function (db) {
+      var draw = function () {
+        try {
+          var c = document.createElement('canvas'); c.width = t.w; c.height = t.h;
+          t.draw(c.getContext('2d'), t.w, t.h, c);
+          if (!c.toBlob) return finish(c.toDataURL('image/png'));
+          c.toBlob(function (b) {
+            if (!b) return finish('');
+            if (db) try { db.transaction('t', 'readwrite').objectStore('t').put(b, t.key); } catch (e) {}
+            finish(URL.createObjectURL(b));
+          }, 'image/png');
+        } catch (e) { finish(''); }
+      };
+      if (!db) return draw();
+      try {
+        var g = db.transaction('t', 'readonly').objectStore('t').get(t.key);
+        g.onsuccess = function () { var b = g.result; if (b && b.size) finish(URL.createObjectURL(b)); else draw(); };
+        g.onerror = draw;
+      } catch (e) { draw(); }
+    });
   }
   function rngFx(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   // everything is drawn again across each edge so the tile repeats without a seam
@@ -1779,7 +1834,7 @@
     var el = $('#wxfx .wf-bolt');
     if (!el) return;
     BOLT_N = (BOLT_N + 1) % 4;
-    el.style.backgroundImage = 'url("' + boltTex(901 + BOLT_N) + '")';
+    texUrl(boltTex(901 + BOLT_N), function (u) { el.style.backgroundImage = u ? 'url("' + u + '")' : ''; });
     el.style.left = Math.round(8 + Math.random() * 70) + '%';
     el.style.transform = 'scale(' + (0.75 + Math.random() * 0.5).toFixed(2) + ') scaleX(' + (Math.random() < 0.5 ? -1 : 1) + ')';
   }
@@ -1789,12 +1844,29 @@
     stage.classList.toggle('wxfx-on', !!k);
     stage.classList.toggle('wfx-anim', mode === 'anim');
     for (var n in WXFX_NAMES) stage.classList.toggle('wx-' + n, k === n);
-    glassApply(k, mode);
-    if (!k || k === WXFX.kind) { WXFX.kind = k; return; }
-    WXFX.kind = k;
-    var set = function (sel, u) { var el = $(sel); if (el) el.style.backgroundImage = u ? 'url("' + u + '")' : ''; };
+    var gl = glassApply(k, mode);
+    if (k !== WXFX.kind) {
+      WXFX.kind = k; WXFX.css = ''; WXFX.seq++;
+      ['.wf-a', '.wf-b', '.wf-c', '.wf-mist', '.wf-glass', '.wf-bolt'].forEach(function (c) { var el = $('#wxfx ' + c); if (el) el.style.backgroundImage = ''; });
+    }
+    // the CSS sheets only where the WebGL glass does not draw this weather (snow, boxed layouts, no WebGL,
+    // a picture it cannot use); while the glass is still loading its picture, look again a little later
+    if (k) wxfxCssSoon(gl ? 3000 : 0);
+  }
+  function wxfxCssSoon(ms) { clearTimeout(WXFX.cssT); WXFX.cssT = setTimeout(wxfxCss, ms || 0); }
+  function wxfxCss() {
+    var k = WXFX.kind;
+    if (!k || WXFX.css === k || stage.classList.contains('wx-glass')) return;
+    if (GLASS.on && GLASS.loading) { wxfxCssSoon(1500); return; }
+    WXFX.css = k;
+    var seq = WXFX.seq;
+    var set = function (sel, t) {
+      var el = $(sel);
+      if (!el) return;
+      if (!t) { el.style.backgroundImage = ''; return; }
+      texUrl(t, function (u) { if (seq === WXFX.seq) el.style.backgroundImage = u ? 'url("' + u + '")' : ''; });
+    };
     var heavy = k === 'storm', light = k === 'drizzle';
-    ['.wf-a', '.wf-b', '.wf-c', '.wf-mist', '.wf-glass', '.wf-bolt'].forEach(function (c) { set('#wxfx ' + c, ''); });
     if (k === 'rain' || k === 'drizzle' || k === 'storm') {
       // far: many fine faint streaks; middle; near: few thick, out-of-focus ones
       set('#wxfx .wf-a', rainTex(11, 512, light ? 63 : (heavy ? 238 : 161), 20, light ? 45 : 70, 0.06, light ? 0.22 : 0.3, 0.6, 1.2, 0));
@@ -1848,7 +1920,7 @@
       if (GLASS.ok && !DEMO) exec('echo "$(date +%T) WebGL: ' + String(window.DOM_RAIN.renderer()).replace(/["`$\\]/g, '') + '" >> /tmp/dom-glass.log').catch(function () {});
     }
     if (want && !GLASS.ok) { want = false; glassWhy(GLASS.err); }
-    if (!want) { if (GLASS.on) { GLASS.on = false; window.DOM_RAIN.stop(); } stage.classList.remove('wx-glass'); if (!rain && !sky) GLASS.why = ''; return; }
+    if (!want) { if (GLASS.on) { GLASS.on = false; window.DOM_RAIN.stop(); } stage.classList.remove('wx-glass'); if (!rain && !sky) GLASS.why = ''; return false; }
     var d = WX.data || {}, heavy = k === 'storm' || [65, 67, 82].indexOf(d.code) >= 0;
     // grade: saturation, brightness, contrast of the picture under this sky
     var look = {
@@ -1865,6 +1937,7 @@
     window.DOM_RAIN.set({ glass: rain, kind: k === 'drizzle' ? 'drizzle' : (heavy ? 'heavy' : 'rain'), sky: look.sky, fog: look.fog || 0,
                           lightning: !!look.lightning, animated: mode === 'anim', grade: look.grade });
     glassSync();
+    return true;
   }
   // which picture is on screen now: the wallpaper, or the background of what is focused
   function glassSource() {
@@ -1886,16 +1959,21 @@
     depthSync();
     if (!GLASS.on) return;
     clearTimeout(glassTimer);
-    glassTimer = setTimeout(function () {
+    glassTimer = setTimeout(function go() {
+      // still moving across the apps: the picture of each tile on the way is not worth a trip to the graphics chip
+      if (Date.now() - lastInput < 260) { glassTimer = setTimeout(go, 160); return; }
       var src = glassSource();
-      if (!src) { stage.classList.remove('wx-glass'); GLASS.url = ''; glassWhy('iza je boja, a ne slika'); return; }   // a colour, not a picture: the CSS rain instead
+      if (!src) { stage.classList.remove('wx-glass'); GLASS.url = ''; glassWhy('iza je boja, a ne slika'); wxfxCssSoon(1500); return; }   // a colour, not a picture: the CSS rain instead
       if (src.url === GLASS.url) { stage.classList.add('wx-glass'); return; }
       var seq = ++GLASS.seq;
+      GLASS.loading = true;
       (src.canvas ? function (u, cb) { cb(src.canvas()); } : glassImage)(src.url, function (img, why) {
         if (seq !== GLASS.seq || !GLASS.on) return;
+        GLASS.loading = false;
         var ok = img && window.DOM_RAIN.image(img, src.align);
         GLASS.url = ok ? src.url : '';
         stage.classList.toggle('wx-glass', !!ok);
+        if (!ok) wxfxCssSoon(1500);   // (looked at again then: a picture may have come meanwhile)
         var kind = src.canvas ? 'boja aplikacije' : (/^data:/.test(src.url) ? 'crtež' : (/^https?:/.test(src.url) ? 'internet' : 'datoteka'));
         glassWhy(ok ? 'radi' : (img ? 'slika odbijena (' + kind + '): ' + window.DOM_RAIN.error() : 'slika se ne učitava (' + kind + (why ? ', ' + why : '') + ')'));
       });
@@ -1977,7 +2055,8 @@
   function depthSync() {
     if (S.layout !== 'dubina') { DEPTH.key = null; return; }
     clearTimeout(DEPTH.timer);
-    DEPTH.timer = setTimeout(function () {
+    DEPTH.timer = setTimeout(function go() {
+      if (Date.now() - lastInput < 450) { DEPTH.timer = setTimeout(go, 200); return; }   // finding the sky line takes a while: not while moving
       var src = glassSource(), key = src ? src.url + (src.soft ? '#soft' : '') : '';
       if (key === DEPTH.key) return;
       DEPTH.key = key;
@@ -3185,7 +3264,10 @@
   var refreshTimer;
   function refreshSoon() {
     clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(function () {
+    var t0 = Date.now();
+    refreshTimer = setTimeout(function go() {
+      // the remote is being used: later (at most 8 s), so the first moves after coming back stay smooth
+      if (Date.now() - lastInput < 1500 && Date.now() - t0 < 8000) { refreshTimer = setTimeout(go, 700); return; }
       widgetsRefresh();
       if (!DEMO) exec('rm -f /tmp/dom-allow-home; [ -f /var/lib/webosbrew/init.d/06-dom-blank-home ] && [ -x /home/root/dom-blank-home.sh ] && /home/root/dom-blank-home.sh on').catch(function () {});
       reloadApps();
@@ -3259,7 +3341,15 @@
     if (d.dom === 'recents' && !(S.zone === 'settings' && SET.only === 'run')) openRun();
     if (d.dom === 'kidslimit') toast('Vrijeme za gledanje je isteklo za danas.', 6000);
   });
-  document.addEventListener('visibilitychange', function () { okHeld = false; clearTimeout(okTimer); if (document.hidden) { wasAway = true; saverOff(); fadeOutNow(); } else { crtRestore(); fadeIn(); refreshSoon(); wallTick(); wxRender(); wxRefresh(false); } });
+  // while an app or a game is on screen the big weather layers are dropped (their memory goes to the app, so
+  // the TV is less likely to close Dom to make room, which makes the next Home a slow fresh start); they come
+  // back just after the fade-in
+  var awayTimer = 0;
+  document.addEventListener('visibilitychange', function () {
+    okHeld = false; clearTimeout(okTimer); clearTimeout(awayTimer);
+    if (document.hidden) { wasAway = true; saverOff(); fadeOutNow(); stage.classList.add('away'); }
+    else { crtRestore(); fadeIn(); refreshSoon(); wallTick(); wxRender(); wxRefresh(false); awayTimer = setTimeout(function () { stage.classList.remove('away'); }, 700); }
+  });
   fit();
   applyLayout();
   wallApply();
@@ -3279,6 +3369,10 @@
     } catch (e) {}
   })();
   fadeIn();
+  if (!DEMO) {
+    var bootMs = Math.round(Date.now() - ((window.performance && performance.timing && performance.timing.navigationStart) || Date.now()));
+    exec('echo "$(date \'+%F %T\') dom: started from scratch (not kept by the TV), on screen after ' + (bootMs / 1000).toFixed(1) + ' s" >> /home/root/dom-why.log').catch(function () {});
+  }
   tickClock();
   setInterval(tickClock, 10000);
   oledShift();

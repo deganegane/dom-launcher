@@ -250,7 +250,7 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
    animates, so the TV doesn't have to redraw the whole screen each frame. */
 #cover {
   position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 50;
-  will-change: opacity; transition: opacity 950ms cubic-bezier(.33,0,.2,1);
+  will-change: opacity; transition: opacity 450ms cubic-bezier(.33,0,.2,1);
 }
 #stage.out #cover { opacity: 1; }
 #stage.leaving #cover { transition: opacity 180ms ease-out; }
@@ -592,7 +592,8 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
 #stage.snow #season { display: block; }
 #season i { position: absolute; top: -20px; border-radius: 50%; background: #fff; animation-name: snow-fall, snow-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
 @keyframes snow-fall { from { transform: translateY(0); } to { transform: translateY(1120px); } }
-@keyframes snow-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
+/* sideways with `translate` (not margin): the graphics chip moves the flakes, no layout on every frame */
+@keyframes snow-sway { from { translate: -14px 0; } to { translate: 14px 0; } }
 #stage.saver.snow #season { opacity: 1 !important; }
 #stage.saver > #season { opacity: 1 !important; }
 
@@ -1112,3 +1113,17 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
 #stage.layout-dubina .tile-gloss { display: none; }
 #stage.layout-dubina.zone-shelf #grid-wrap { opacity: .7; }
 #stage.layout-dubina .tile-sheen { display: none; }
+
+/* Frosted glass (backdrop-filter) is blurred again on every frame when something moves behind it:
+   while the weather or the December snow is animated, the panels are plain tinted glass instead */
+#stage.layout-dubina.wfx-anim.wxfx-on .card, #stage.layout-dubina.snow .card,
+#stage.layout-dubina.wfx-anim.wxfx-on #dockbar, #stage.layout-dubina.snow #dockbar,
+#stage.surf-glass.wfx-anim.wxfx-on #settings-panel, #stage.surf-glass.snow #settings-panel,
+#stage.surf-glass.wfx-anim.wxfx-on #pin-box, #stage.surf-glass.wfx-anim.wxfx-on #toast { -webkit-backdrop-filter: none; backdrop-filter: none; }
+#stage.layout-dubina.wfx-anim.wxfx-on .card:not(.focus), #stage.layout-dubina.snow .card:not(.focus) { background-color: rgba(30,28,38,.74); }
+#stage.layout-dubina.wfx-anim.wxfx-on #dockbar, #stage.layout-dubina.snow #dockbar { background: rgba(24,22,32,.7); }
+#stage.surf-glass.wfx-anim.wxfx-on #settings-panel, #stage.surf-glass.snow #settings-panel { background: rgba(26,26,32,.92); }
+#stage.surf-glass.wfx-anim.wxfx-on #pin-box, #stage.surf-glass.wfx-anim.wxfx-on #toast { background: rgba(30,30,36,.92); }
+
+/* an app is on screen: the big weather layers and the December snow let go of their memory */
+#stage.away #wxfx .wf, #stage.away #wxfx .wf-mist, #stage.away #wxfx .wf-glass, #stage.away #wxfx .wf-sun, #stage.away #season { display: none !important; }

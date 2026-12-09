@@ -31,11 +31,12 @@ why() {
   if [ "$(wc -l < "$WHY")" -gt 300 ]; then tail -n 200 "$WHY" > "$WHY.tmp" && mv "$WHY.tmp" "$WHY"; fi
 }
 launch_dom() {   # launch_dom [why]
-  [ -n "$1" ] && why "opened Dom: $1"
   # right after a long press of Back (see below) Dom opens straight into its list of open apps
   params="{}"
-  if [ $(( $(date +%s) - $(cat "$RECENTS" 2>/dev/null || echo 0) )) -lt 6 ]; then params='{"dom":"recents"}'; fi
+  if [ -f "$RECENTS" ] && [ $(( $(date +%s) - $(cat "$RECENTS" 2>/dev/null || echo 0) )) -lt 6 ]; then params='{"dom":"recents"}'; fi
   luna-send -n 1 luna://com.webos.applicationManager/launch "{\"id\":\"$APPID\",\"params\":$params}" >/dev/null 2>&1
+  # written down after Dom is on its way, not before
+  [ -n "$1" ] && why "opened Dom: $1"
 }
 # Save a frame of the playing video for app $1. DRM video (Netflix etc.) captures as black,
 # which compresses to a tiny file, so small captures are thrown away.
@@ -137,7 +138,13 @@ start_agent
             launch_dom "Back held on Dom" </dev/null
           else
             log "Dom closed in the background ($(cat "$FG" 2>/dev/null) on screen): left closed"
+            why "Dom closed by the TV (Back held elsewhere) while $(cat "$FG" 2>/dev/null) was on screen"
           fi
+          ;;
+        *'"event":"close"'*"\"appId\":\"$APPID\""*)
+          # e.g. the TV needed the memory for a game: the next Home starts Dom from scratch (slower)
+          r=$(echo "$line" | sed -n 's/.*"reason" *: *"\([^"]*\)".*/\1/p')
+          why "Dom closed by the TV (${r:-no reason given}) while $(cat "$FG" 2>/dev/null) was on screen: the next Home starts it from scratch"
           ;;
       esac
     done
@@ -174,8 +181,13 @@ while true; do
     app=$(echo "$line" | sed -n 's/.*"appId" *: *"\([^"]*\)".*/\1/p')
     prev=$(cat "$FG" 2>/dev/null)
     [ "$app" = "$prev" ] && continue
-    [ "$prev" = "$APPID" ] && date +%s > "$DOMLEFT"
     echo "$app" > "$FG"
+    # LG Home after an app (not after an input): Dom is started before anything is written down
+    early=0
+    if [ "$app" = "$HOME_ID" ] && [ ! -f "$FLAG" ]; then
+      case "$prev" in com.webos.app.hdmi*|com.webos.app.livetv|com.webos.app.externalinput*) ;; *) launch_dom; early=1 ;; esac
+    fi
+    [ "$prev" = "$APPID" ] && date +%s > "$DOMLEFT"
     usage "${app:-?}"
     log "foreground: ${app:-?}"
     if [ "$app" = "$HOME_ID" ]; then
@@ -192,7 +204,8 @@ while true; do
         ) &
       else
         # LG Home after an app: the Home button, or the app closed by itself (finished, crashed, closed by the TV)
-        launch_dom "LG Home after ${prev:-?} (Home pressed, or ${prev:-the app} closed)"
+        [ "$early" = 1 ] || launch_dom
+        why "opened Dom: LG Home after ${prev:-?} (Home pressed, or ${prev:-the app} closed)"
         log "-> launched Dom"
         # if LG Home is somehow still in front, try a few more times
         (
