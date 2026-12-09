@@ -50,7 +50,7 @@ Postavke → "Izgled početnog zaslona" mijenja između:
 - **Kartice**: velika zaobljena istaknuta kartica, ispod nje "Nastavi gledati" i mali red aplikacija.
 - **Dubina**: veliki sat koji stoji iza planina, drveća i zgrada na slici (kao zaključani zaslon na iPhoneu), iznad njega
   datum i vrijeme, ispod "Nastavi gledati" na staklenim karticama i aplikacije na staklenoj traci. Kod nacrtanih krajolika
-  sat ide točno iza tla; kod fotografija (Bing, Earth View, slike aplikacija) Dom sam traži gdje završava nebo i pomakne sat
+  sat ide točno iza tla; kod fotografija (Bing, Spotlight, Chromecast, Earth View, slike aplikacija) Dom sam traži gdje završava nebo i pomakne sat
   tako da ga prednji plan prekrije otprilike trećinom. Ako na slici nema jasnog neba, sat je ispred slike. Dok kiša pada po
   staklu sat je ispred stakla. Sat je pisan fontom Antonio (SIL Open Font License, `app/fonts/`).
 - **Orbita**: aplikacije na luku kotača koji se okreće; fokusirana gore u sredini.
@@ -142,7 +142,7 @@ Ako se TV dvaput zaredom restarta unutar 10 minuta od primjene, čišćenje se s
 
 ## Pozadine s interneta
 
-Postavke → Pozadina → "Pozadine s interneta". Kad je uključeno, u pozadini se izmjenjuju fotografije (Bing fotografija dana, ilustracije krajolika s wallhaven.cc, crtani krajolici koje Dom sam generira (landscapes.js) ili satelitske snimke Google Earth View) umjesto snimki iz aplikacija. Interval se bira (1 min – 1 h), "Zadrži trenutnu pozadinu" pauzira izmjenu, a "Sljedeća pozadina" preskače. Na daljinskima s medijskim ili obojenim tipkama: Play/Pause ili žuta zadržava, Fast-forward ili plava preskače.
+Postavke → Pozadina → "Pozadine s interneta". Kad je uključeno, u pozadini se izmjenjuju fotografije (Bing fotografija dana, Windows Spotlight, Chromecast fotografije, ilustracije krajolika s wallhaven.cc, crtani krajolici koje Dom sam generira (landscapes.js) ili satelitske snimke Google Earth View) umjesto snimki iz aplikacija. Windows Spotlight su fotografije sa zaključanog zaslona Windowsa: Dom ih svakih 12 sati traži nekoliko novih i skuplja ih (do 240). Chromecast fotografije su 702 pejzaža iz Chromecastovog načina mirovanja; popis ide uz aplikaciju (chromecast.js, s javnog popisa github.com/dconnolly/chromecast-backgrounds). Slike kojih više nema na serveru Dom zapamti i preskače (samo kad se neka druga slika odmah zatim učita, pa bez interneta ništa ne briše). Interval se bira (1 min – 1 h), "Zadrži trenutnu pozadinu" pauzira izmjenu, a "Sljedeća pozadina" preskače. Na daljinskima s medijskim ili obojenim tipkama: Play/Pause ili žuta zadržava, Fast-forward ili plava preskače.
 
 ## Izgledi
 

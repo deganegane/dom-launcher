@@ -1382,8 +1382,11 @@
   })();
 
   /* ================= wallpapers from the internet ================= */
-  var WALL_SRC = { bing: 'Fotografija dana (Bing)', art: 'Ilustracije s interneta', vector: 'Crtani krajolici', live: 'Živi krajolik', earth: 'Zemlja iz svemira' };
-  var WALL_SRC_ORDER = ['bing', 'art', 'vector', 'live', 'earth'];
+  var WALL_SRC = { bing: 'Fotografija dana (Bing)', spotlight: 'Windows Spotlight', chromecast: 'Chromecast fotografije', art: 'Ilustracije s interneta',
+                   vector: 'Crtani krajolici', live: 'Živi krajolik', earth: 'Zemlja iz svemira' };
+  var WALL_SRC_ORDER = ['bing', 'spotlight', 'chromecast', 'art', 'vector', 'live', 'earth'];
+  var WALL_HOST = { bing: /bing\.com/, spotlight: /msn[.-]com|microsoft[.-]com/, chromecast: /googleusercontent/, art: /wallhaven/, earth: /prettyearth/,
+                    vector: /^data:image\/svg/, live: /^data:image\/svg/ };
   if (!WALL_SRC[S.wall.src]) S.wall.src = S.wall.src === 'colors' ? 'vector' : 'bing';   // a source that no longer exists
   var WALL_MINS = [1, 5, 15, 30, 60];
   var WALL = { list: store.get('wallList', []), listSrc: store.get('wallListSrc', ''), listAt: store.get('wallListAt', 0),
@@ -1422,6 +1425,65 @@
                title: (p[2] ? p[2] + ', ' : '') + (p[1] || ''), credit: 'Google Earth View' };
     }).filter(function (i) { return /\/\d+\.jpg$/.test(i.url); });
   }
+  function wallChromecast() {
+    // the Chromecast backdrop photographs; the list ships with the app (chromecast.js), only the pictures come from the net
+    return String(window.DOM_CHROMECAST || '').split(';').map(function (e) {
+      var p = e.split('|'), name = p[2] || '';
+      try { name = decodeURIComponent(name); } catch (err) {}
+      // a file name that says what is in the picture becomes its title (PtLomaReef: Pt Loma Reef);
+      // camera numbering, short codes and the photographer's own name are left out
+      var skip = {}, words = [];
+      String(p[3] || '').toLowerCase().split(/\s+/).forEach(function (w) { skip[w] = 1; });
+      'by edit edited hdr final web copy pano panorama photo untitled img dsc'.split(' ').forEach(function (w) { skip[w] = 1; });
+      name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s\-_+.,()]+/).forEach(function (w) {
+        if (w && !/\d/.test(w) && !/^[A-Z]{1,4}$/.test(w) && !skip[w.toLowerCase()]) words.push(w);
+      });
+      name = words.join(' ');
+      if (!/[a-z]{3}/i.test(name)) name = '';
+      return { url: 'https://lh' + p[0] + '.googleusercontent.com/' + p[1] + '/s1920-w1920-h1080-c/' + p[2],
+               title: name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Fotografija', credit: p[3] ? '© ' + p[3] : 'Chromecast' };
+    }).filter(function (i) { return /^https:\/\/lh\d\.googleusercontent\.com\/[^|]+\/[^/|]+$/.test(i.url); });
+  }
+  function spotItems(rs) {
+    var out = [];
+    rs.forEach(function (r) {
+      ((r && r.batchrsp && r.batchrsp.items) || []).forEach(function (it) {
+        var ad;
+        try { ad = (typeof it.item === 'string' ? JSON.parse(it.item) : it.item).ad; } catch (e) { return; }
+        if (!ad) return;
+        var tx = function (v) { return plain(v && typeof v === 'object' ? v.tx : v); };
+        var big = ad.landscapeImage && ad.landscapeImage.asset, fhd = ad.image_fullscreen_001_landscape && ad.image_fullscreen_001_landscape.u;
+        var url = big || fhd;
+        if (!url || !/^https:/.test(url)) return;
+        var item = { url: url, title: tx(ad.title) || tx(ad.title_text) || tx(ad.hs1_title_text), credit: tx(ad.copyright) || tx(ad.copyright_text) };
+        // the new interface hands out 4K pictures: ask the image server for Full HD, which is all Dom draws, and keep the original in reserve
+        if (big && /img-s-msn-com\.akamaized\.net/.test(url) && url.indexOf('?') < 0) { item.alt = url; item.url = url + '?w=1920&h=1080&q=90&m=6'; }
+        out.push(item);
+      });
+    });
+    return out;
+  }
+  function wallFetchSpotlight() {
+    // Windows Spotlight (the Windows lock-screen photographs): every call hands out a few at random,
+    // so ask a few times and keep adding to the pictures already known
+    var v4 = 'https://fd.api.iris.microsoft.com/v4/api/selection?placement=88000820&bcnt=4&locale=en-US&fmt=json&country=';
+    var v3 = 'https://arc.msn.com/v3/Delivery/Placement?pid=338387&fmt=json&rafb=0&ua=WindowsShellClient%2F0&cdm=1&disphorzres=1920&dispvertres=1080&lo=80217&pl=en-US&lc=en-US&ctry=';
+    var ask = function (base, cs) {
+      return Promise.all(cs.map(function (c) { return getJSON(base + c).catch(function () { return null; }); })).then(spotItems);
+    };
+    return ask(v4, ['US', 'GB', 'DE', 'FR', 'JP', 'AU', 'CA', 'IT']).then(function (out) {
+      return out.length ? out : ask(v3, ['us', 'gb', 'de', 'fr', 'jp', 'au']);   // the older interface, in case the new one is gone
+    }).then(function (out) {
+      if (!out.length) return [];   // nothing new: wallList keeps going with the pictures it has
+      var seen = {}, all = [];
+      out.concat(WALL.listSrc === 'spotlight' ? WALL.list : []).forEach(function (i) {
+        var k = (i.alt || i.url).split('?')[0];
+        if (seen[k]) return;
+        seen[k] = 1; all.push(i);
+      });
+      return all.slice(0, 240);
+    });
+  }
 
   function wallFetchArt() {
     // illustrated landscapes (flat, vector, minimal) from wallhaven.cc: 16:9, safe-for-work, most favourited first
@@ -1449,19 +1511,44 @@
                url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#g)"/><circle cx="' + (500 + i * 400) + '" cy="380" r="260" fill="rgba(255,255,255,.12)"/></svg>') };
     });
   }
+  // Pictures that are gone from their server (old lists such as Chromecast's) are remembered and left out.
+  // A failed picture only counts as gone once another one loads soon after, so being offline marks nothing.
+  WALL.dead = store.get('wallDead', []); WALL.sus = [];
+  function wallKey(i) { return String(i.alt || i.url || '').split('?')[0]; }
+  function wallAlive(list) {
+    if (!WALL.dead.length) return list;
+    var d = {};
+    WALL.dead.forEach(function (k) { d[k] = 1; });
+    return list.filter(function (i) { return !d[wallKey(i)]; });
+  }
+  function wallBury(item) {
+    var now = Date.now(), add = WALL.sus.filter(function (s) { return now - s.t < 60000; });
+    WALL.sus = [];
+    if (!add.length) return;
+    add.forEach(function (s) { if (WALL.dead.indexOf(s.k) < 0) WALL.dead.push(s.k); });
+    WALL.dead = WALL.dead.slice(-600);
+    store.set('wallDead', WALL.dead);
+    var n = WALL.list.length;
+    WALL.list = wallAlive(WALL.list);
+    if (WALL.list.length === n) return;
+    var i = WALL.list.indexOf(item);
+    WALL.pos = i >= 0 ? i : Math.min(WALL.pos, WALL.list.length - 1);
+    store.set('wallList', WALL.list); store.set('wallPos', WALL.pos);
+  }
   function wallList(force) {
     var fresh = WALL.list.length && WALL.listSrc === S.wall.src && Date.now() - WALL.listAt < 12 * 3600 * 1000;
     if (fresh && !force) return Promise.resolve(WALL.list);
     if (WALL.loading) return WALL.loading;
     var src = S.wall.src;
-    if (src === 'earth') {
-      WALL.list = shuffle(wallEarth()); WALL.listSrc = src; WALL.listAt = Date.now(); WALL.pos = -1;
+    if (src === 'earth' || src === 'chromecast') {   // lists that ship with the app
+      WALL.list = shuffle(wallAlive(src === 'earth' ? wallEarth() : wallChromecast())); WALL.listSrc = src; WALL.listAt = Date.now(); WALL.pos = -1;
       return WALL.list.length ? Promise.resolve(WALL.list) : Promise.reject(new Error('no list'));
     }
-    var f = DEMO ? Promise.resolve(demoWall()) : (src === 'art' ? wallFetchArt() : wallFetchBing());
+    var f = DEMO ? Promise.resolve(demoWall()) : (src === 'art' ? wallFetchArt() : src === 'spotlight' ? wallFetchSpotlight() : wallFetchBing());
     WALL.loading = f.then(function (list) {
       WALL.loading = null;
-      if (!list || !list.length) throw new Error('no wallpapers');
+      list = wallAlive(list || []);
+      if (!list.length) throw new Error('no wallpapers');
       WALL.list = shuffle(list); WALL.listSrc = src; WALL.listAt = Date.now(); WALL.pos = -1;
       store.set('wallList', WALL.list); store.set('wallListSrc', src); store.set('wallListAt', WALL.listAt);
       return WALL.list;
@@ -1476,6 +1563,8 @@
     if (!item || !item.url) return;
     var im = new Image();
     im.onload = function () {
+      if (item.alt && im.src === item.alt) { item.url = item.alt; delete item.alt; }   // the image server did not resize: the original it is
+      if (WALL.sus.length && !/^data:/.test(item.url)) wallBury(item);
       if (!S.wall.on && !SAVER.on) return;
       var back = WALL.front === 'A' ? 'B' : 'A';
       $('#wall' + back).style.backgroundImage = 'url("' + item.url + '")';
@@ -1494,6 +1583,8 @@
       if (S.zone === 'settings') renderSettings();
     };
     im.onerror = function () {
+      if (item.alt && im.src !== item.alt) { im.src = item.alt; return; }
+      if (!/^data:/.test(item.url)) WALL.sus.push({ k: wallKey(item), t: Date.now() });
       // skip a picture that does not load, but do not spin through the whole list when offline
       WALL.failed = (WALL.failed || 0) + 1;
       if (WALL.failed <= 3 && !S.wall.paused) wallNext(false);
@@ -1533,7 +1624,7 @@
     shelfKey = ''; bgKey = '';
     updateShelf(true);
     if (!S.wall.on) { $('#wallA').classList.remove('on'); $('#wallB').classList.remove('on'); WALL.shownAt = 0; return; }
-    var host = { bing: /bing\.com/, art: /wallhaven/, earth: /prettyearth/, vector: /^data:image\/svg/, live: /^data:image\/svg/ }[S.wall.src];
+    var host = WALL_HOST[S.wall.src];
     var mine = WALL.cur && (DEMO || (host && host.test(WALL.cur.url || '')));
     if (mine && !WALL.shownAt && S.wall.src !== 'live') wallShow(WALL.cur);   // the last (or kept) one comes back first
     else if (!WALL.shownAt) wallNext(true);
