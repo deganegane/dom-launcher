@@ -1,5 +1,5 @@
 // Dom smoke test: loads the launcher in a browser (demo mode: no TV services), goes through every
-// layout and every Settings page, checks the landscape generator.
+// layout and every Settings page, checks the landscape generator and the rain and snow on the tiles.
 //   node tests/smoke.js            (needs the playwright package and its Chromium)
 //   SHOTS=dir node tests/smoke.js  also saves screenshots
 'use strict';
@@ -114,6 +114,30 @@ function fail(msg) { failures.push(msg); console.log('  FAIL ' + msg); }
   for (var ti = 0; ti < 3; ti++) { await clickRow('Noćni način'); await clickRow('Redoslijed aplikacija'); await page.waitForTimeout(80); }
   await clickRow('Zaštita OLED ekrana'); await clickRow('Zaštita OLED ekrana');
   await key('Escape'); await key('Escape');
+
+  console.log('rain and snow on the tiles');
+  await page.evaluate(function () {
+    localStorage.setItem('dom.layout', JSON.stringify('classic'));
+    localStorage.setItem('dom.wxfx', JSON.stringify('anim'));
+    localStorage.setItem('dom.wxfxFixed', JSON.stringify('rain'));
+  });
+  await page.reload();
+  await page.waitForTimeout(1500);
+  var fr = await page.evaluate(function () { return window.DOM_FALL && window.DOM_FALL.stats(); });
+  if (!fr || fr.kind !== 'rain' || !fr.targets) fail('rain on the tiles: ' + JSON.stringify(fr));
+  else if (!fr.bits) fail('rain does not splash on the tiles: ' + JSON.stringify(fr));
+  await page.evaluate(function () { localStorage.setItem('dom.wxfxFixed', JSON.stringify('snow')); });
+  await page.reload();
+  await page.waitForTimeout(1200);
+  var fs1 = await page.evaluate(function () { window.DOM_FALL.grow(240); return window.DOM_FALL.stats(); });
+  if (fs1.kind !== 'snow' || fs1.caps < 5 || fs1.deepest < 3) fail('snow does not settle on the tiles: ' + JSON.stringify(fs1));
+  await page.waitForTimeout(400);
+  await shot('snow-on-tiles');
+  await key('ArrowRight'); await key('ArrowDown');
+  await page.waitForTimeout(1600);
+  var fs2 = await page.evaluate(function () { return window.DOM_FALL.stats(); });
+  if (!fs2.caps) fail('the snow is gone after moving: ' + JSON.stringify(fs2));
+  await page.evaluate(function () { ['dom.wxfx', 'dom.wxfxFixed', 'dom.layout'].forEach(function (k) { localStorage.removeItem(k); }); });
 
   console.log('quick menu, kids, night, saver');
   await page.evaluate(function () {

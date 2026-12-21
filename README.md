@@ -64,7 +64,7 @@ Postavke → Tema još ima:
 - **Boja iz pozadine**: okvir fokusa, trake napretka i označeni redovi poprime boju slike (krajolika ili aplikacije u fokusu).
 - **Plohe**: standardne, **OLED crne** (Postavke i prozori potpuno crni s tankim rubom) ili **staklo** (prozirne i zamućene).
 - **Pozadina se polako pomiče**: slika se jedva primjetno približava i odmiče (minuta i pol u jednom smjeru).
-- **Snijeg u prosincu**: od 1. prosinca do Sveta tri kralja preko slike pada snijeg, i u čuvaru zaslona.
+- **Snijeg u prosincu**: od 1. prosinca do Sveta tri kralja preko slike pada snijeg, i u čuvaru zaslona; s uključenom opcijom "Kiša i snijeg po ikonama" polako se skuplja na ikonama.
 
 Izbor se pamti.
 
@@ -193,6 +193,17 @@ zamagljenog stakla. Kapi su male leće koje pokazuju oštar dio prizora; poneka 
 na putu, ostavi kapljice i bistriji trag koji se polako ponovno zamagli. Crta se WebGL-om (`app/rainglass.js`) u pola
 rezolucije; slike s interneta koje preglednik ne da čitati prvo se spreme na TV. U izgledima s pločama (Bento, Kartice…)
 i kad iza nema slike ostaje obična kiša. **Isprobaj efekt** pokaže svaki redom na 30 sekundi. **Efekt** (Prema prognozi, ili kiša, rosulja, oluja, snijeg, magla, oblačno, sunčano) drži odabrani efekt stalno uključen, bez obzira na prognozu i bez postavljenog grada.
+
+**Kiša i snijeg po ikonama** (Pozadine, uključeno kad su efekti animirani; ne u laganom načinu): ispred sučelja padaju
+kapi i pahulje (`app/fallfx.js`). Otprilike polovica onoga što pređe vrh ikone, kartice ili widgeta pada na nju, ostalo
+prolazi ispred, pa i ikone ispod kartica dobiju svoje. Kap se na vrhu rasprsne u nekoliko kapljica. Pahulje se polako
+skupljaju u kapu snijega (za desetak minuta je puna; po snježnoj prognozi brže) koja prati oblik ikone, na zaobljenim
+rubovima i okruglim ikonama ne ostaje, i malo je neravna kao da ju je nanio vjetar. Kad se red ikona pomakne, dio snijega
+otpadne; kad nestane kartica, snijeg s nje padne; kiša ga ispere, a bez snijega se otopi za minutu. Snijeg u prosincu
+pada na isti način. Dok se koristi daljinski, ono što pada stoji, a snijeg na ikonama ih prati.
+Slojevi su dva 2D canvasa: snijeg na ikonama crta se samo kad se promijeni ili kad se ikone pomaknu, a ono što pada
+25 (snijeg) do 30 (kiša) puta u sekundi. Gdje su ikone čita se nekoliko puta u sekundi, s provjerom da ih ništa ne
+pokriva (Postavke, skočni prozori).
 
 ## Konzole, obavijesti, pametni dom
 

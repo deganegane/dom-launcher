@@ -147,6 +147,7 @@
     surface: store.get('surface', 'std'),      // std | black (OLED black panels) | glass (see-through, blurred)
     kenburns: store.get('kenburns', true),     // backgrounds drift and zoom very slowly
     season: store.get('season', true),         // snow in December
+    fallfx: store.get('fallfx', true),         // rain splashing on the tiles, snow settling on them (fallfx.js)
     lite: store.get('lite', false),            // no blur, shine, tilt, drift or snow: less work for the TV
     wxfx: store.get('wxfx', 'anim'),           // weather over the backgrounds: off | static | anim
     wxfxFixed: store.get('wxfxFixed', ''),     // '' = from the forecast, else this effect all the time
@@ -1001,6 +1002,7 @@
   /* ---------- focus ---------- */
   function rowOf(i) { return Math.floor(i / cols()); }
   function applyFocus() {
+    if (FALL.kind) window.DOM_FALL.poke();
     var tiles = document.querySelectorAll('.tile');
     for (var i = 0; i < tiles.length; i++) {
       tiles[i].classList.toggle('focus', S.zone === 'grid' && i === S.idx);
@@ -1166,6 +1168,7 @@
     lastInput = Date.now(); undim();
     // the weather holds still while the remote is used: the TV's graphics go to the focus, the tiles, the background
     if (GLASS.on && window.DOM_RAIN && window.DOM_RAIN.hold) window.DOM_RAIN.hold(650);
+    if (FALL.kind && window.DOM_FALL) window.DOM_FALL.poke();   // the tiles are about to move: the snow on them follows closely
     if (SAVER.on) { saverOff(); if (e.preventDefault) e.preventDefault(); return; }
     if (crtAt) { crtRestore(); if (e.preventDefault) e.preventDefault(); return; }
     if (S.zone === 'pin') { pinKey(e); return; }
@@ -1300,6 +1303,7 @@
     if (S.list.length) renderGrid();
     S.cardsFor = null; shelfKey = ''; bgKey = '';
     DEPTH.key = null; depthSync(); depthClockDraw();
+    if (FALL.mounted) window.DOM_FALL.reset();
     if (S.zone === 'shelf' || S.zone === 'tabs') S.zone = 'grid';
     updateShelf(true);
   }
@@ -1364,6 +1368,31 @@
       }
       box.innerHTML = html;
     } else if (!on && box.firstChild) box.innerHTML = '';
+    fallSync();
+  }
+
+  /* ================= rain and snow that land on the tiles (fallfx.js) ================= */
+  // Drops splash on the top of the tiles, cards and widgets, snow settles there. The weather's own rain,
+  // the snow in December or the weather's snow; only when the weather is animated, never in the light mode.
+  var FALL = { mounted: false, kind: '' };
+  function fallTargets() {
+    var out = [], sels = ['#grid .tile-art', '#cards .card', '#widgets .w-box'];
+    for (var j = 0; j < sels.length; j++) { var els = document.querySelectorAll(sels[j]); for (var i = 0; i < els.length; i++) out.push(els[i]); }
+    return out;
+  }
+  function fallSync() {
+    var F = window.DOM_FALL, k = '';
+    if (!F) return;
+    if (S.fallfx && !S.lite && S.layout !== 'teletekst' && S.layout !== 'novine') {
+      var w = stage.classList.contains('wfx-anim') && stage.classList.contains('wxfx-on') ? WXFX.kind : '';
+      if (w === 'rain' || w === 'drizzle' || w === 'storm' || w === 'snow') k = w;
+      else if (stage.classList.contains('snow')) k = 'flurry';
+    }
+    if (k && !FALL.mounted) { FALL.mounted = F.mount($('#fall'), fallTargets); if (!FALL.mounted) k = ''; }
+    FALL.kind = k;
+    stage.classList.toggle('fall-on', !!k || FALL.mounted);
+    stage.classList.toggle('fall-snow', k === 'snow' || k === 'flurry');
+    if (FALL.mounted) F.set(k);
   }
 
   /* ================= tabs (layout Traka) ================= */
@@ -1943,6 +1972,7 @@
     // the CSS sheets only where the WebGL glass does not draw this weather (snow, boxed layouts, no WebGL,
     // a picture it cannot use); while the glass is still loading its picture, look again a little later
     if (k) wxfxCssSoon(gl ? 3000 : 0);
+    fallSync();
   }
   function wxfxCssSoon(ms) { clearTimeout(WXFX.cssT); WXFX.cssT = setTimeout(wxfxCss, ms || 0); }
   function wxfxCss() {
@@ -2241,6 +2271,7 @@
     if (S.moving) endMove();
     SAVER.on = true; SAVER.since = Date.now();
     glassSync();
+    if (FALL.mounted) window.DOM_FALL.pause(true);   // the tiles are hidden; the December snow is the screensaver's own again
     saverMove();
     stage.classList.add('saver');
     saverPic();
@@ -2254,6 +2285,7 @@
     if (!SAVER.on) return;
     SAVER.on = false;
     glassSync();
+    if (FALL.mounted) window.DOM_FALL.pause(false);
     clearInterval(SAVER.timer);
     stage.classList.remove('saver'); stage.classList.remove('saver-deep');
     lastInput = Date.now();
@@ -2885,6 +2917,9 @@
       rows.push({ type: 'info', name: 'glass', label: 'Kiša na staklu', value: GLASS.why === 'radi' ? 'Radi' : (GLASS.why ? 'Ne radi' : 'Čeka kišu (isprobaj efekt)') });
       if (GLASS.why && GLASS.why !== 'radi') rows.push({ note: 'Razlog: ' + GLASS.why + '. Zato se prikazuje obična kiša.' });
     }
+    rows.push({ type: 'toggle', name: 'fallfx', label: 'Kiša i snijeg po ikonama', value: S.fallfx ? 'Uključeno' : 'Isključeno', off: !S.fallfx, act: function () {
+      S.fallfx = !S.fallfx; store.set('fallfx', S.fallfx); fallSync(); renderSettings();
+    } });
     rows.push({ type: 'btn', name: 'wxfx-try', label: 'Isprobaj efekt', value: (WXFX.preview && Date.now() < WXFX.until ? WXFX_NAMES[WXFX.preview] : 'kiša, oluja, snijeg…') + '  ›', act: wxfxTry });
     rows.push({ note: S.wxfxFixed ? 'Efekt "' + WXFX_NAMES[S.wxfxFixed] + '" je uvijek uključen, bez obzira na prognozu. "Prema prognozi" ga vraća na pravo vrijeme.' + (S.lite && S.wxfx === 'anim' ? ' U laganom načinu je statičan.' : '') :
       (WX.place ? 'Kiša, oluja, snijeg, magla, oblaci ili sunce, prema trenutnom vremenu u gradu ' + String(WX.place.name).split(',')[0] + ', preko svake pozadine.' + (S.lite && S.wxfx === 'anim' ? ' U laganom načinu su statični.' : '') : 'Postavi grad (Računi i prognoza) da efekti prate pravo vrijeme, ili odaberi stalni efekt.') });

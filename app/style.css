@@ -597,6 +597,13 @@ body.crt-off #crt-line { animation: crt-line 860ms linear forwards; }
 #stage.saver.snow #season { opacity: 1 !important; }
 #stage.saver > #season { opacity: 1 !important; }
 
+/* ---- rain and snow landing on the tiles (fallfx.js): over the home screen, under Settings and pop-ups ---- */
+#fall { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; z-index: 7; display: none; }
+#fall canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#stage.fall-on #fall { display: block; }
+/* the December snow falls on the canvas instead, where it can land (the screensaver keeps its own) */
+#stage.fall-snow:not(.saver) #season { display: none; }
+
 /* ================= Police: everything to continue in one row, the apps small below ================= */
 #osd, #ttx, #crtfx { display: none; }
 .card-app { display: none; }
